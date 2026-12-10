@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Publica una nueva versión de RecopilaVideos en GitHub Releases.
 
