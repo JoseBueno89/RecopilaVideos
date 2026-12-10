@@ -11,8 +11,20 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
@@ -69,20 +81,40 @@ import com.recopilavideos.app.ui.video.VideoDetailViewModel
 import com.recopilavideos.app.work.Notifications
 import kotlinx.coroutines.launch
 
-private data class TopLevel(val route: String, val label: String, val icon: ImageVector)
+private data class TopLevel(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
 private val TOP_LEVEL = listOf(
-    TopLevel("home", "Inicio", Icons.Outlined.Home),
-    TopLevel("library", "Biblioteca", Icons.Outlined.VideoLibrary),
-    TopLevel("favorites", "Favoritos", Icons.Outlined.FavoriteBorder),
-    TopLevel("categories", "Categorías", Icons.Outlined.Category),
-    TopLevel("settings", "Ajustes", Icons.Outlined.Settings),
+    TopLevel("home", "Inicio", Icons.Outlined.Home, Icons.Filled.Home),
+    TopLevel("library", "Vídeos", Icons.Outlined.VideoLibrary, Icons.Filled.VideoLibrary),
+    TopLevel("favorites", "Favoritos", Icons.Outlined.FavoriteBorder, Icons.Filled.Favorite),
+    TopLevel("categories", "Categorías", Icons.Outlined.Category, Icons.Filled.Category),
+    TopLevel("settings", "Ajustes", Icons.Outlined.Settings, Icons.Filled.Settings),
 )
+
+/**
+ * Etiqueta de la barra inferior: una sola línea y tamaño acotado aunque el sistema use letra
+ * grande, para que las cinco secciones quepan en móviles estrechos.
+ */
+@Composable
+private fun NavLabel(text: String, selected: Boolean) {
+    val fontScale = LocalDensity.current.fontScale
+    // Tamaño visual constante (11 sp efectivos) aunque el sistema tenga la letra ampliada.
+    val size = if (fontScale > 1f) 11f / fontScale else 11f
+    Text(
+        text,
+        fontSize = size.sp,
+        letterSpacing = 0.sp,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+    )
+}
 
 @Composable
 fun RecopilaRoot(container: AppContainer) {
     val settings by container.settings.state.collectAsStateWithLifecycle()
-    RecopilaTheme(themeMode = settings.themeMode, dynamicColor = settings.dynamicColor) {
+    RecopilaTheme(themeMode = settings.themeMode) {
         AppNavigation(container)
     }
 }
@@ -167,16 +199,32 @@ private fun AppNavigation(container: AppContainer) {
         }
     }
 
+    val navItemColors = NavigationSuiteDefaults.itemColors(
+        navigationBarItemColors = NavigationBarItemDefaults.colors(
+            selectedIconColor = MaterialTheme.colorScheme.primary,
+            selectedTextColor = MaterialTheme.colorScheme.primary,
+            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    )
     NavigationSuiteScaffold(
         layoutType = if (showNav) NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
         else NavigationSuiteType.None,
+        navigationSuiteColors = NavigationSuiteDefaults.colors(
+            navigationBarContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            navigationRailContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        ),
         navigationSuiteItems = {
             TOP_LEVEL.forEach { t ->
+                val selected = topRoute == t.route
                 item(
-                    selected = topRoute == t.route,
+                    selected = selected,
                     onClick = { nav.navigateTop(t.route) },
-                    icon = { Icon(t.icon, contentDescription = null) },
-                    label = { Text(t.label) }
+                    icon = { Icon(if (selected) t.selectedIcon else t.icon, contentDescription = null) },
+                    label = { NavLabel(t.label, selected) },
+                    alwaysShowLabel = true,
+                    colors = navItemColors,
                 )
             }
         }

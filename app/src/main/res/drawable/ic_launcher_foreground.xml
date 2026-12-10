@@ -6,11 +6,11 @@
     android:viewportHeight="108">
     <!-- Carpeta/biblioteca -->
     <path
-        android:fillColor="#FFF3E2CF"
+        android:fillColor="#FFFFFFFF"
         android:pathData="M30,38 L46,38 L50,42 L78,42 Q80,42 80,44 L80,72 Q80,74 78,74 L30,74 Q28,74 28,72 L28,40 Q28,38 30,38 Z" />
     <!-- Botón de reproducción -->
     <path
-        android:fillColor="#FFD93A2B"
+        android:fillColor="#FF2A2F86"
         android:pathData="M42,48 L68,48 Q72,48 72,52 L72,66 Q72,70 68,70 L42,70 Q38,70 38,66 L38,52 Q38,48 42,48 Z" />
     <path
         android:fillColor="#FFFFFFFF"

@@ -136,6 +136,21 @@ class BackupAndMetadataTest {
         }
     }
 
+    @Test fun thumbnailCropDecision() {
+        assertFalse(VideoImporter.needsCrop(1280, 720))
+        assertFalse(VideoImporter.needsCrop(640, 360))
+        assertTrue(VideoImporter.needsCrop(1920, 1080))
+        assertTrue(VideoImporter.needsCrop(1080, 1920))
+        assertTrue(VideoImporter.needsCrop(800, 800))
+    }
+
+    @Test fun defaultCategoriesAreTrades() {
+        assertEquals(
+            listOf("Carpintería", "Electricidad", "Pladur", "Pintura", "Alicatado", "Soldadura"),
+            com.recopilavideos.app.data.db.AppDatabase.DEFAULT_CATEGORIES.map { it.first }
+        )
+    }
+
     @Test fun readableFileNames() {
         assertNull(VideoImporter.readableName("1000000019.mp4"))
         assertNull(VideoImporter.readableName("3f2b8c1e-9a7d-4c1b-8e2f-1a2b3c4d5e6f.mp4"))

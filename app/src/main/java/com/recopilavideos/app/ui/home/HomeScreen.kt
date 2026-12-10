@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,30 +19,30 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddLink
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +52,7 @@ import com.recopilavideos.app.AppContainer
 import com.recopilavideos.app.data.db.VideoWithDetails
 import com.recopilavideos.app.data.model.UploadStatus
 import com.recopilavideos.app.data.prefs.GoogleConnection
+import com.recopilavideos.app.ui.common.AppCard
 import com.recopilavideos.app.ui.common.SectionTitle
 import com.recopilavideos.app.ui.common.VideoGridCard
 import com.recopilavideos.app.ui.common.VideoListRow
@@ -58,6 +61,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 data class HomeState(
     val total: Int = 0,
@@ -91,7 +95,12 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
+    in 6..13 -> "Buenos días"
+    in 14..20 -> "Buenas tardes"
+    else -> "Buenas noches"
+}
+
 @Composable
 fun HomeScreen(
     vm: HomeViewModel,
@@ -104,51 +113,62 @@ fun HomeScreen(
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("RecopilaVideos") },
-                actions = { IconButton(onClick = onSearch) { Icon(Icons.Outlined.Search, "Buscar") } }
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onAddVideo,
+                icon = { Icon(Icons.Outlined.Add, null) },
+                text = { Text("Nuevo vídeo") },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             )
         }
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 900.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.widthIn(max = 900.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                // Cabecera
+                Column {
+                    Text(greeting().uppercase(), style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary)
+                    Text("Tu videoteca", style = MaterialTheme.typography.headlineLarge)
+                }
+                SearchPill(onSearch)
                 ConnectionCard(s.connection, onConnect, onOpenSettings)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Stat("Vídeos", s.total, Modifier.weight(1f))
-                    Stat("En YouTube", s.onYouTube, Modifier.weight(1f))
-                    Stat("Sin subir", s.pending, Modifier.weight(1f))
-                    Stat("Favoritos", s.favorites, Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = onAddVideo, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Outlined.AddLink, null, Modifier.size(18.dp)); Text("  Añadir vídeo")
-                    }
-                    FilledTonalButton(onClick = onOpenUploads, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Outlined.CloudUpload, null, Modifier.size(18.dp)); Text("  Subidas")
-                    }
-                }
+                StatsPanel(s)
+
                 if (s.attention > 0) {
-                    Card(onClick = onOpenUploads, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
-                        Text("${s.attention} vídeo(s) necesitan tu atención (error o autorización). Toca para revisarlos.",
-                            Modifier.padding(14.dp))
+                    AppCard(onClick = onOpenUploads, color = MaterialTheme.colorScheme.errorContainer) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                            Text(
+                                "${s.attention} vídeo(s) necesitan tu atención",
+                                Modifier.weight(1f).padding(horizontal = 12.dp),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                        }
                     }
                 }
+
                 if (s.active.isNotEmpty()) {
-                    SectionTitle("En curso")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionTitle("En curso", Modifier.weight(1f), topPadding = 8.dp)
+                        TextButton(onClick = onOpenUploads) { Text("Ver subidas") }
+                    }
                     s.active.take(3).forEach { item ->
                         VideoListRow(item, { onOpenVideo(item.video.id) }, { vm.toggleFavorite(item) })
                     }
-                    if (s.active.size > 3) TextButton(onClick = onOpenUploads) { Text("Ver todas las subidas") }
                 }
+
                 if (s.recent.isNotEmpty()) {
-                    SectionTitle("Añadidos recientemente")
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 16.dp)) {
+                    SectionTitle("Añadidos recientemente", topPadding = 8.dp)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(end = 8.dp)) {
                         items(s.recent, key = { it.video.id }) { item ->
-                            VideoGridCard(item, { onOpenVideo(item.video.id) }, { vm.toggleFavorite(item) }, Modifier.width(220.dp))
+                            VideoGridCard(item, { onOpenVideo(item.video.id) }, { vm.toggleFavorite(item) }, Modifier.width(230.dp))
                         }
                     }
                 } else {
@@ -160,61 +180,117 @@ fun HomeScreen(
 }
 
 @Composable
+private fun SearchPill(onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().height(54.dp)
+    ) {
+        Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Buscar vídeos, categorías o #hashtags",
+                Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
 private fun ConnectionCard(conn: GoogleConnection, onConnect: () -> Unit, onOpenSettings: () -> Unit) {
     if (!conn.isConfigured) {
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Conecta tu canal de YouTube", style = MaterialTheme.typography.titleMedium)
-                Text("Conecta tu cuenta de Google para almacenar tus vídeos en tu canal privado de YouTube.")
-                Button(onClick = onConnect) { Text("CONECTAR CON GOOGLE") }
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Outlined.Lock, null)
+                Text("Conecta tu canal de YouTube", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Tus vídeos se guardarán como privados en tu canal. Solo tú podrás verlos.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Button(
+                    onClick = onConnect,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.onPrimary,
+                        contentColor = MaterialTheme.colorScheme.primary
+                    )
+                ) { Text("Conectar con Google") }
             }
         }
         return
     }
-    Card(onClick = onOpenSettings, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(conn.channelThumbnailUrl, "Imagen del canal", Modifier.size(44.dp).clip(CircleShape))
+    AppCard(onClick = onOpenSettings, highlighted = conn.needsReauth) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            AsyncImage(conn.channelThumbnailUrl, "Imagen del canal", Modifier.size(46.dp).clip(CircleShape))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(conn.channelTitle ?: "Canal", style = MaterialTheme.typography.titleSmall)
+                Text(conn.channelTitle ?: "Canal", style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (conn.needsReauth) "Requiere volver a autorizar" else "Subidas privadas · ${conn.accountEmail ?: ""}",
+                    if (conn.needsReauth) "Requiere volver a autorizar" else "Subidas privadas activas",
                     style = MaterialTheme.typography.bodySmall,
                     color = if (conn.needsReauth) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (conn.needsReauth) Icon(Icons.Outlined.Key, null, tint = MaterialTheme.colorScheme.error)
+            Icon(
+                if (conn.needsReauth) Icons.Outlined.Key else Icons.AutoMirrored.Outlined.KeyboardArrowRight, null,
+                tint = if (conn.needsReauth) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatsPanel(s: HomeState) {
+    AppCard {
+        Row(Modifier.padding(vertical = 16.dp)) {
+            Stat("Vídeos", s.total, Modifier.weight(1f))
+            Stat("En YouTube", s.onYouTube, Modifier.weight(1f))
+            Stat("Sin subir", s.pending, Modifier.weight(1f))
+            Stat("Favoritos", s.favorites, Modifier.weight(1f))
         }
     }
 }
 
 @Composable
 private fun Stat(label: String, value: Int, modifier: Modifier) {
-    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(vertical = 12.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("$value", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary)
-            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("$value", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary)
+        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun HowToCard() {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.VideoLibrary, null, tint = MaterialTheme.colorScheme.primary)
-                Text("  Cómo empezar", style = MaterialTheme.typography.titleMedium)
+    AppCard(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Cómo empezar", style = MaterialTheme.typography.titleMedium)
+            Step(Icons.Outlined.Share, "Comparte", "Desde YouTube, Instagram, TikTok o X pulsa «Compartir» y elige RecopilaVideos.")
+            Step(Icons.Outlined.VideoLibrary, "Importa", "Añade el archivo del vídeo (propio o autorizado).")
+            Step(Icons.Outlined.CloudUpload, "Se guarda en privado", "Se sube a tu canal de YouTube como privado.")
+        }
+    }
+}
+
+@Composable
+private fun Step(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, text: String) {
+    Row(verticalAlignment = Alignment.Top) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(36.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
             }
-            Row(verticalAlignment = Alignment.Top) {
-                Icon(Icons.Outlined.Share, null, Modifier.size(18.dp))
-                Text("  En YouTube, Instagram, TikTok o X pulsa «Compartir» y elige RecopilaVideos.",
-                    style = MaterialTheme.typography.bodyMedium)
-            }
-            Text("• También puedes pegar un enlace con «Añadir vídeo».", style = MaterialTheme.typography.bodyMedium)
-            Text("• Importa el archivo del vídeo (propio o autorizado) y se subirá como privado a tu canal.",
-                style = MaterialTheme.typography.bodyMedium)
-            Text("• Clasifícalo con categorías y hashtags y márcalo como favorito.", style = MaterialTheme.typography.bodyMedium)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

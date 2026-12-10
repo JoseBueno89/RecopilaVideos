@@ -128,7 +128,12 @@ class GoogleAuthManager(
             "Google ha rechazado la aplicación (DEVELOPER_ERROR). Comprueba en Google Cloud que existe un " +
                 "cliente OAuth de tipo Android con el paquete $PACKAGE y la huella SHA-1 ${signingSha1(context) ?: "de esta APK"}."
         CommonStatusCodes.NETWORK_ERROR -> "Sin conexión con Google. Comprueba tu conexión a Internet."
-        CommonStatusCodes.CANCELED -> "Autorización cancelada."
+        CommonStatusCodes.CANCELED ->
+            "Google ha cancelado la autorización. Si no la cancelaste tú, revisa que tu cuenta esté añadida como " +
+                "usuario de prueba y que el cliente OAuth Android tenga el paquete y la SHA-1 correctos."
+        CommonStatusCodes.INTERNAL_ERROR ->
+            "Error interno de Google al autorizar. Suele deberse a que la pantalla de consentimiento OAuth no está completa " +
+                "o a que el proyecto no tiene habilitada YouTube Data API v3."
         CommonStatusCodes.SIGN_IN_REQUIRED -> "Inicia sesión con una cuenta de Google en el dispositivo."
         CommonStatusCodes.API_NOT_CONNECTED -> "Google Play Services no está disponible o está desactualizado."
         else -> "Error de autorización de Google (código ${e.statusCode}): ${e.message.orEmpty()}"

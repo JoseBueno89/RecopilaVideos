@@ -38,13 +38,14 @@ Comparte un vídeo desde YouTube, Instagram, TikTok o X, clasifícalo con catego
 - **Cola de subidas** con miniatura, porcentaje, velocidad, estado y errores; pausar, reanudar y reintentar.
 - **Miniaturas**: automática (oEmbed/Open Graph o fotograma del vídeo), desde la galería, copia local y envío a YouTube con `thumbnails.set` cuando el canal lo permite.
 - **Biblioteca** en cuadrícula o lista, ordenación alfabética o por fecha y filtros combinables por categoría, subcategoría, plataforma, estado de subida, hashtags y favoritos.
-- **Categorías y subcategorías** iniciales de carpintería y bricolaje, totalmente editables (crear, renombrar, eliminar y elegir la categoría de YouTube asociada).
+- **Categorías** iniciales por oficio (Carpintería, Electricidad, Pladur, Pintura, Alicatado y Soldadura), con posibilidad de crear, renombrar y eliminar categorías y subcategorías y elegir la categoría de YouTube asociada. Además se puede filtrar por plataforma y por estado de subida.
+- **Miniaturas con recorte**: si la imagen elegida no es 16:9 o supera 1280×720, un editor permite encuadrarla (mover y ampliar) antes de guardarla.
 - **Hashtags**: crear, reutilizar, editar (fusionando si ya existe), eliminar y búsqueda combinada de varios.
 - **Favoritos** con sección propia, modificables desde cualquier pantalla.
 - **Reproducción** del vídeo privado en la app oficial de YouTube con tu cuenta.
 - **Copias de seguridad JSON**: exportar, importar, copias internas y recuperación, sin duplicados y sin credenciales.
 - **Gestión del almacenamiento**: espacio ocupado y limpieza de copias temporales ya confirmadas en YouTube.
-- **Material Design 3**, modo claro/oscuro, colores dinámicos opcionales, interfaz completamente en español y navegación adaptativa (barra inferior en móvil, rail lateral en tabletas).
+- **Material Design 3** con colores de marca (carmesí y azul marino sobre fondos cálidos), modo claro/oscuro, interfaz completamente en español y navegación adaptativa (barra inferior en móvil, rail lateral en tabletas).
 - **Funciona sin conexión** para consultar y organizar la biblioteca.
 
 ## Tecnologías

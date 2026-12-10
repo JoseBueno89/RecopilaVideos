@@ -8,6 +8,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.recopilavideos.app.data.model.Platform
 import com.recopilavideos.app.data.model.UploadStatus
@@ -27,7 +28,7 @@ class Converters {
         HashtagEntity::class,
         VideoHashtagCrossRef::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -44,31 +45,30 @@ abstract class AppDatabase : RoomDatabase() {
                         seedCategories(db)
                     }
                 })
+                .addMigrations(MIGRATION_1_2)
                 .build()
 
-        /** Categorías y subcategorías iniciales (editables por el usuario). */
+        /**
+         * v1 -> v2: se sustituyen las categorías iniciales por las nuevas (oficios). Los vídeos se
+         * conservan y quedan sin categoría; sus hashtags, favoritos y datos de YouTube no cambian.
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("UPDATE videos SET categoryId = NULL, subcategoryId = NULL")
+                db.execSQL("DELETE FROM subcategories")
+                db.execSQL("DELETE FROM categories")
+                seedCategories(db)
+            }
+        }
+
+        /** Categorías iniciales (el usuario puede crear, renombrar y eliminar categorías y subcategorías). */
         val DEFAULT_CATEGORIES: List<Pair<String, List<String>>> = listOf(
-            "Muebles" to listOf(
-                "Mesas", "Escritorios", "Armarios", "Estanterías", "Cajoneras",
-                "Muebles de cocina", "Muebles de baño", "Otros muebles"
-            ),
-            "Herramientas" to listOf(
-                "Sierras", "Fresadoras", "Taladros", "Lijadoras", "Herramientas manuales",
-                "Accesorios", "Herramientas caseras"
-            ),
-            "Técnicas de carpintería" to listOf(
-                "Ensamblajes", "Cortes", "Uniones", "Encolado", "Acabados", "Barnizado", "Pintura"
-            ),
-            "Bricolaje y trucos" to listOf(
-                "Trucos de carpintería", "Soluciones caseras", "Organización del taller",
-                "Reparaciones", "Inventos"
-            ),
-            "Materiales" to listOf(
-                "Madera maciza", "MDF", "Melamina", "Contrachapado", "Herrajes", "Otros materiales"
-            ),
-            "Proyectos" to listOf(
-                "Proyectos completos", "Proyectos sencillos", "Ideas DIY", "Inspiración"
-            ),
+            "Carpintería" to emptyList(),
+            "Electricidad" to emptyList(),
+            "Pladur" to emptyList(),
+            "Pintura" to emptyList(),
+            "Alicatado" to emptyList(),
+            "Soldadura" to emptyList(),
         )
 
         internal fun seedCategories(db: SupportSQLiteDatabase) {

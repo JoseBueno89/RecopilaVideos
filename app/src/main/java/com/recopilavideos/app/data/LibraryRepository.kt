@@ -271,9 +271,8 @@ class LibraryRepository(
         return ok
     }
 
-    suspend fun setCustomThumbnail(videoId: Long, uri: Uri) {
-        val path = importer.saveThumbnailFromUri(uri)
-        val v = videoDao.getById(videoId) ?: return
+    suspend fun setCustomThumbnailPath(videoId: Long, path: String) {
+        val v = videoDao.getById(videoId) ?: run { importer.deleteAppFile(path); return }
         importer.deleteAppFile(v.localThumbnailPath)
         updateVideo(videoId) {
             it.copy(localThumbnailPath = path, customThumbnail = true, youtubeThumbnailStatus = null)

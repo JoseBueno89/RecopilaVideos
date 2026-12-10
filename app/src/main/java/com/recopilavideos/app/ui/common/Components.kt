@@ -1,13 +1,16 @@
 package com.recopilavideos.app.ui.common
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -31,8 +35,6 @@ import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Pending
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,34 +52,62 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import com.recopilavideos.app.data.db.VideoEntity
 import com.recopilavideos.app.data.db.VideoWithDetails
 import com.recopilavideos.app.data.model.Platform
 import com.recopilavideos.app.data.model.UploadStatus
+import com.recopilavideos.app.ui.theme.Brand
 import java.io.File
 
 /** Modelo de imagen de la miniatura: copia local si existe, si no la URL remota. */
 fun VideoEntity.thumbnailModel(): Any? =
     localThumbnailPath?.let { File(it) }?.takeIf { it.exists() } ?: thumbnailUrl
 
+/** Tarjeta de la app: superficie blanca, borde fino y esquinas amplias. */
+@Composable
+fun AppCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    highlighted: Boolean = false,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val border = BorderStroke(
+        if (highlighted) 1.5.dp else 1.dp,
+        if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    )
+    val shape = MaterialTheme.shapes.large
+    if (onClick != null) {
+        Surface(onClick = onClick, modifier = modifier, shape = shape, color = color, border = border) {
+            Column(Modifier.padding(contentPadding), content = content)
+        }
+    } else {
+        Surface(modifier = modifier, shape = shape, color = color, border = border) {
+            Column(Modifier.padding(contentPadding), content = content)
+        }
+    }
+}
+
 @Composable
 fun VideoThumbnail(
     video: VideoEntity,
     modifier: Modifier = Modifier,
-    cornerRadius: Int = 12,
+    cornerRadius: Int = 16,
 ) {
     val shape = RoundedCornerShape(cornerRadius.dp)
     Box(
-        modifier
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center
     ) {
         val model = video.thumbnailModel()
@@ -101,34 +131,45 @@ private fun ThumbPlaceholder() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Icon(
             Icons.Outlined.Movie, contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-            modifier = Modifier.size(40.dp)
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+            modifier = Modifier.size(36.dp)
         )
     }
 }
 
 fun platformColor(platform: Platform): Color = when (platform) {
     Platform.YOUTUBE -> Color(0xFFD32F2F)
-    Platform.INSTAGRAM -> Color(0xFFC13584)
-    Platform.TIKTOK -> Color(0xFF111111)
-    Platform.X -> Color(0xFF1D1D1F)
-    Platform.LOCAL -> Color(0xFF6D4C41)
+    Platform.INSTAGRAM -> Color(0xFFB4317E)
+    Platform.TIKTOK -> Color(0xFF151515)
+    Platform.X -> Color(0xFF222222)
+    Platform.LOCAL -> Brand.Navy
     Platform.WEB -> Color(0xFF1565C0)
 }
 
+fun platformShort(platform: Platform): String = when (platform) {
+    Platform.YOUTUBE -> "YouTube"
+    Platform.INSTAGRAM -> "Instagram"
+    Platform.TIKTOK -> "TikTok"
+    Platform.X -> "X"
+    Platform.LOCAL -> "Archivo"
+    Platform.WEB -> "Web"
+}
+
+/** Insignia compacta de plataforma (estilo etiqueta de línea). */
 @Composable
 fun PlatformBadge(platform: Platform, modifier: Modifier = Modifier) {
     Surface(
         color = platformColor(platform),
         contentColor = Color.White,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(8.dp),
         modifier = modifier
     ) {
         Text(
-            platform.label,
+            platformShort(platform),
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
     }
 }
@@ -144,32 +185,46 @@ fun statusIcon(status: UploadStatus): ImageVector = when (status) {
     UploadStatus.REQUIRES_AUTH -> Icons.Outlined.Key
 }
 
+/** Texto corto del estado para espacios reducidos. */
+fun statusShort(status: UploadStatus): String = when (status) {
+    UploadStatus.PENDING_IMPORT -> "Sin archivo"
+    UploadStatus.PREPARING -> "Preparando"
+    UploadStatus.PENDING_UPLOAD -> "Por subir"
+    UploadStatus.UPLOADING -> "Subiendo"
+    UploadStatus.PROCESSING -> "Procesando"
+    UploadStatus.UPLOADED -> "En YouTube"
+    UploadStatus.ERROR -> "Error"
+    UploadStatus.REQUIRES_AUTH -> "Autorizar"
+}
+
 @Composable
 fun statusColors(status: UploadStatus): Pair<Color, Color> {
     val cs = MaterialTheme.colorScheme
     return when (status) {
-        UploadStatus.UPLOADED -> Color(0xFF1B5E20).copy(alpha = 0.15f) to Color(0xFF2E7D32)
+        UploadStatus.UPLOADED -> Brand.Success.copy(alpha = 0.12f) to Brand.Success
         UploadStatus.ERROR -> cs.errorContainer to cs.onErrorContainer
-        UploadStatus.REQUIRES_AUTH -> Color(0xFFFFE082).copy(alpha = 0.5f) to Color(0xFF8D5A00)
+        UploadStatus.REQUIRES_AUTH -> Color(0xFFFFE9C7) to Brand.Warning
         UploadStatus.UPLOADING, UploadStatus.PROCESSING, UploadStatus.PREPARING ->
-            cs.primaryContainer to cs.onPrimaryContainer
-        else -> cs.surfaceContainerHighest to cs.onSurfaceVariant
+            cs.secondaryContainer to cs.onSecondaryContainer
+        else -> cs.surfaceContainer to cs.onSurfaceVariant
     }
 }
 
 @Composable
-fun StatusChip(status: UploadStatus, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun StatusChip(status: UploadStatus, modifier: Modifier = Modifier, short: Boolean = false) {
     val (bg, fg) = statusColors(status)
     Surface(color = bg, contentColor = fg, shape = RoundedCornerShape(50), modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Icon(statusIcon(status), contentDescription = null, modifier = Modifier.size(14.dp))
-            if (!compact) {
-                Spacer(Modifier.width(4.dp))
-                Text(status.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            Spacer(Modifier.width(5.dp))
+            Text(
+                if (short) statusShort(status) else status.label,
+                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -180,8 +235,28 @@ fun FavoriteButton(favorite: Boolean, onToggle: () -> Unit, modifier: Modifier =
         Icon(
             if (favorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
             contentDescription = if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
-            tint = if (favorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
+            tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+/** Botón de favorito flotante sobre una miniatura. */
+@Composable
+fun FavoriteBubble(favorite: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onToggle,
+        shape = CircleShape,
+        color = Color.White.copy(alpha = 0.92f),
+        modifier = modifier.size(36.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                if (favorite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                contentDescription = if (favorite) "Quitar de favoritos" else "Añadir a favoritos",
+                tint = if (favorite) Brand.Crimson else Brand.Ink,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 
@@ -190,8 +265,13 @@ fun UploadProgress(video: VideoEntity, modifier: Modifier = Modifier) {
     val total = video.fileSizeBytes ?: 0
     if (video.uploadStatus == UploadStatus.UPLOADING && total > 0) {
         val fraction = (video.uploadedBytes.toFloat() / total).coerceIn(0f, 1f)
-        Column(modifier) {
-            LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LinearProgressIndicator(
+                progress = { fraction },
+                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+                strokeCap = StrokeCap.Round,
+                trackColor = MaterialTheme.colorScheme.surfaceContainer,
+            )
             Text(
                 "${(fraction * 100).toInt()} % · ${formatBytes(video.uploadedBytes)} de ${formatBytes(total)} · ${formatSpeed(video.uploadSpeedBps)}",
                 style = MaterialTheme.typography.labelSmall,
@@ -199,11 +279,14 @@ fun UploadProgress(video: VideoEntity, modifier: Modifier = Modifier) {
             )
         }
     } else if (video.uploadStatus == UploadStatus.PREPARING || video.uploadStatus == UploadStatus.PROCESSING) {
-        LinearProgressIndicator(modifier = modifier.fillMaxWidth())
+        LinearProgressIndicator(
+            modifier = modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)),
+            strokeCap = StrokeCap.Round,
+            trackColor = MaterialTheme.colorScheme.surfaceContainer,
+        )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VideoGridCard(
     item: VideoWithDetails,
@@ -212,34 +295,30 @@ fun VideoGridCard(
     modifier: Modifier = Modifier,
 ) {
     val v = item.video
-    Card(
-        onClick = onClick,
-        modifier = modifier.animateContentSize(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-    ) {
-        Box {
-            VideoThumbnail(v, Modifier.fillMaxWidth().aspectRatio(16f / 10f), cornerRadius = 0)
+    AppCard(onClick = onClick, modifier = modifier.animateContentSize()) {
+        Box(Modifier.padding(8.dp)) {
+            VideoThumbnail(v, Modifier.fillMaxWidth().aspectRatio(16f / 10f), cornerRadius = 16)
             PlatformBadge(v.platform, Modifier.align(Alignment.TopStart).padding(8.dp))
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
-            ) {
-                FavoriteButton(v.favorite, onToggleFavorite, Modifier.size(36.dp))
-            }
+            FavoriteBubble(v.favorite, onToggleFavorite, Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(v.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Column(
+            Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(
+                v.title.ifBlank { "Sin título" }, style = MaterialTheme.typography.titleSmall,
+                maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
             CategoryLine(item)
             if (item.hashtags.isNotEmpty()) {
                 Text(
                     item.hashtags.joinToString(" ") { "#${it.name}" },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.secondary,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            StatusChip(v.uploadStatus)
+            StatusChip(v.uploadStatus, short = true)
             UploadProgress(v)
         }
     }
@@ -265,31 +344,30 @@ fun VideoListRow(
     modifier: Modifier = Modifier,
 ) {
     val v = item.video
-    Card(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-    ) {
-        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            VideoThumbnail(v, Modifier.width(132.dp).aspectRatio(16f / 10f), cornerRadius = 10)
+    AppCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                VideoThumbnail(v, Modifier.width(120.dp).aspectRatio(16f / 11f), cornerRadius = 14)
+                PlatformBadge(v.platform, Modifier.align(Alignment.BottomStart).padding(6.dp))
+            }
             Column(
-                Modifier.weight(1f).padding(horizontal = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                Modifier.weight(1f).padding(start = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(v.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    v.title.ifBlank { "Sin título" }, style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis
+                )
                 CategoryLine(item)
                 if (item.hashtags.isNotEmpty()) {
                     Text(
                         item.hashtags.joinToString(" ") { "#${it.name}" },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.secondary,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    PlatformBadge(v.platform, Modifier.align(Alignment.CenterVertically))
-                    StatusChip(v.uploadStatus, compact = false)
-                }
+                StatusChip(v.uploadStatus, short = true)
                 UploadProgress(v)
             }
             FavoriteButton(v.favorite, onToggleFavorite)
@@ -306,14 +384,21 @@ fun EmptyState(
     action: (@Composable () -> Unit)? = null,
 ) {
     Column(
-        modifier.fillMaxWidth().padding(32.dp),
+        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Text(text, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(88.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Text(
+            text, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         if (action != null) {
             Spacer(Modifier.height(8.dp))
             action()
@@ -334,6 +419,7 @@ fun ConfirmDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         confirmButton = {
             TextButton(onClick = { onConfirm(); onDismiss() }) {
                 Text(confirmLabel, color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified)
@@ -356,8 +442,12 @@ fun TextFieldDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         text = {
-            OutlinedTextField(value = value, onValueChange = { value = it }, label = { Text(label) }, singleLine = true)
+            OutlinedTextField(
+                value = value, onValueChange = { value = it }, label = { Text(label) }, singleLine = true,
+                shape = MaterialTheme.shapes.medium
+            )
         },
         confirmButton = {
             TextButton(enabled = value.isNotBlank(), onClick = { onConfirm(value.trim()); onDismiss() }) { Text(confirmLabel) }
@@ -366,13 +456,14 @@ fun TextFieldDialog(
     )
 }
 
+/** Título de sección en mayúsculas con espaciado (estilo «MIS TRAYECTOS»). */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+fun SectionTitle(text: String, modifier: Modifier = Modifier, topPadding: Dp = 20.dp) {
     Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(top = 16.dp, bottom = 6.dp)
+        text.uppercase(),
+        style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.2.sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(top = topPadding, bottom = 8.dp)
     )
 }
 
@@ -384,10 +475,13 @@ fun HashtagChips(names: List<String>, onClick: ((String) -> Unit)? = null) {
             Surface(
                 shape = RoundedCornerShape(50),
                 color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = if (onClick != null) Modifier.clip(RoundedCornerShape(50)).clickable { onClick(name) } else Modifier
             ) {
-                Text("#$name", style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                Text(
+                    "#$name", style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
             }
         }
     }

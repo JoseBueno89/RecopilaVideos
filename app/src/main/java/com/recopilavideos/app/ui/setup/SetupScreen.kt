@@ -26,6 +26,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.VideoLibrary
@@ -123,7 +128,7 @@ fun SetupScreen(vm: SetupViewModel, onFinished: () -> Unit, onClose: (() -> Unit
                         SetupStep.CONFIRM -> ConfirmStep(state, vm::finish)
                     }
                 }
-                state.error?.let { ErrorCard(it, state.sha1) }
+                state.error?.let { ErrorCard(it, state.sha1, state.showChecklist) }
             }
         }
     }
@@ -261,7 +266,7 @@ private fun ConfirmStep(state: SetupUiState, onFinish: () -> Unit) {
     val ch = state.selectedChannel ?: return
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Confirma la configuración", style = MaterialTheme.typography.titleLarge)
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Card(shape = MaterialTheme.shapes.large, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 InfoRow("Cuenta de Google conectada", state.accountEmail ?: "(no disponible)")
                 HorizontalDivider()
@@ -300,23 +305,68 @@ private fun InfoRow(label: String, value: String) {
 }
 
 @Composable
-private fun ErrorCard(message: String, sha1: String?) {
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.onErrorContainer)
-                Text("No se pudo completar la conexión", Modifier.padding(start = 8.dp),
-                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onErrorContainer)
+private fun ErrorCard(message: String, sha1: String?, showChecklist: Boolean) {
+    val clipboard = LocalClipboardManager.current
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                    Text("No se pudo completar la conexión", Modifier.padding(start = 8.dp),
+                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                }
+                Text(message, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
             }
-            Text(message, color = MaterialTheme.colorScheme.onErrorContainer)
-            Text(
-                "Datos para configurar el cliente OAuth (tipo Android) en Google Cloud:\n" +
-                    "Paquete: ${GoogleAuthManager.PACKAGE}\nSHA-1: ${sha1 ?: "no disponible"}",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer
-            )
+        }
+        if (showChecklist) {
+            Card(
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Revisa en console.cloud.google.com", style = MaterialTheme.typography.titleSmall)
+                    CheckItem("1", "APIs y servicios › Biblioteca: «YouTube Data API v3» está HABILITADA.")
+                    CheckItem("2", "Google Auth Platform › Público: tu cuenta de Gmail aparece en «Usuarios de prueba» (si el proyecto está en modo Prueba).")
+                    CheckItem("3", "Google Auth Platform › Acceso a datos: añadidos los permisos youtube.upload, youtube.readonly y userinfo.email.")
+                    CheckItem("4", "Clientes › un cliente de tipo ANDROID con exactamente este paquete y esta SHA-1 (en el mismo proyecto):")
+                    CopyRow("Paquete", GoogleAuthManager.PACKAGE) { clipboard.setText(AnnotatedString(it)) }
+                    CopyRow("SHA-1", sha1 ?: "no disponible") { clipboard.setText(AnnotatedString(it)) }
+                    Text(
+                        "Tras crear o corregir el cliente, espera unos 5–10 minutos antes de volver a intentarlo.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CheckItem(number: String, text: String) {
+    Row(verticalAlignment = Alignment.Top) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(24.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(number, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        Text(text, Modifier.padding(start = 10.dp), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun CopyRow(label: String, value: String, onCopy: (String) -> Unit) {
+    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(value, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            }
+            IconButton(onClick = { onCopy(value) }) { Icon(Icons.Outlined.ContentCopy, "Copiar $label") }
         }
     }
 }

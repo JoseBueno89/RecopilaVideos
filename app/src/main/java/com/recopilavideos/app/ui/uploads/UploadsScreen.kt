@@ -115,7 +115,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.section(
 @Composable
 private fun UploadRow(item: VideoWithDetails, vm: UploadsViewModel, onOpenVideo: (Long) -> Unit, onOpenSettings: () -> Unit) {
     val v = item.video
-    Card(onClick = { onOpenVideo(v.id) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Card(onClick = { onOpenVideo(v.id) }, shape = MaterialTheme.shapes.large, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             VideoThumbnail(v, Modifier.width(110.dp).aspectRatio(16f / 10f), cornerRadius = 8)
             Column(Modifier.weight(1f).padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -100,7 +100,7 @@ fun SettingsScreen(
                         }
                     }
                 } else {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Card(shape = MaterialTheme.shapes.large, border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 AsyncImage(conn.channelThumbnailUrl, "Imagen del canal", Modifier.size(52.dp).clip(CircleShape))
@@ -159,7 +159,6 @@ fun SettingsScreen(
                         FilterChip(selected = settings.themeMode == m, onClick = { vm.setTheme(m) }, label = { Text(m.label) })
                     }
                 }
-                SwitchRow("Colores dinámicos", "Usar los colores del fondo de pantalla (Android 12+)", settings.dynamicColor, vm::setDynamicColor)
 
                 SectionTitle("Datos")
                 NavRow(Icons.Outlined.Backup, "Copias de seguridad", "Exportar, importar y recuperar la biblioteca (JSON)", onOpenBackups)

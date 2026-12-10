@@ -189,21 +189,19 @@ class AddEditViewModel(
 
     fun clearPickedFile() = _state.update { it.copy(pickedFile = null) }
 
-    fun onThumbnailPicked(uri: Uri) {
-        viewModelScope.launch {
-            try {
-                val path = container.importer.saveThumbnailFromUri(uri)
-                val previous = _state.value.localThumbnailPath
-                // Solo se borra la miniatura anterior si no pertenece aún al vídeo guardado.
-                if (previous != null && previous != _state.value.existing?.localThumbnailPath) {
-                    container.importer.deleteAppFile(previous)
-                }
-                _state.update { it.copy(localThumbnailPath = path, customThumbnail = true) }
-            } catch (e: Exception) {
-                _state.update { it.copy(error = e.message ?: "No se pudo usar la imagen.") }
-            }
+    val importer get() = container.importer
+
+    /** Miniatura ya guardada (y recortada si hacía falta) por el editor de miniaturas. */
+    fun onThumbnailSaved(path: String) {
+        val previous = _state.value.localThumbnailPath
+        // Solo se borra la miniatura anterior si no pertenece aún al vídeo guardado.
+        if (previous != null && previous != _state.value.existing?.localThumbnailPath) {
+            container.importer.deleteAppFile(previous)
         }
+        _state.update { it.copy(localThumbnailPath = path, customThumbnail = true) }
     }
+
+    fun showError(message: String) = _state.update { it.copy(error = message) }
 
     fun clearError() = _state.update { it.copy(error = null) }
 

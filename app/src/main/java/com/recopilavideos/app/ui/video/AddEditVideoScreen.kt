@@ -73,6 +73,7 @@ import com.recopilavideos.app.data.model.Platform
 import com.recopilavideos.app.data.model.UploadStatus
 import com.recopilavideos.app.ui.common.PlatformBadge
 import com.recopilavideos.app.ui.common.SectionTitle
+import com.recopilavideos.app.ui.common.ThumbnailPickerFlow
 import com.recopilavideos.app.ui.common.VideoThumbnail
 import com.recopilavideos.app.ui.common.formatBytes
 
@@ -96,9 +97,15 @@ fun AddEditVideoScreen(
     val openDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(vm::onFilePicked)
     }
+    var pendingThumbnail by remember { mutableStateOf<android.net.Uri?>(null) }
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let(vm::onThumbnailPicked)
+        pendingThumbnail = uri
     }
+    ThumbnailPickerFlow(
+        uri = pendingThumbnail, importer = vm.importer,
+        onSaved = vm::onThumbnailSaved, onError = vm::showError,
+        onFinished = { pendingThumbnail = null }
+    )
 
     LaunchedEffect(state.savedId) { state.savedId?.let(onSaved) }
     LaunchedEffect(state.error) {

@@ -49,7 +49,6 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun setTheme(mode: ThemeMode) = container.settings.update { it.copy(themeMode = mode) }
-    fun setDynamicColor(on: Boolean) = container.settings.update { it.copy(dynamicColor = on) }
     fun setAutoUpload(on: Boolean) = container.settings.update { it.copy(autoUpload = on) }
     fun setWifiOnly(on: Boolean) = container.settings.update { it.copy(wifiOnly = on) }
     fun setAutoDeleteTemp(on: Boolean) = container.settings.update { it.copy(autoDeleteTemp = on) }

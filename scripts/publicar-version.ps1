@@ -16,7 +16,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$Notas
 )
-$ErrorActionPreference = 'Stop'
+# 'Continue': git y gh escriben mensajes normales en stderr; los errores se detectan por $LASTEXITCODE.
+$ErrorActionPreference = 'Continue'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
 # Herramientas (instaladas en %LOCALAPPDATA%; si están en el PATH también sirven)
@@ -52,8 +53,11 @@ Write-Host "-> Commit, etiqueta y subida"
 & $git diff --cached --quiet
 if ($LASTEXITCODE -ne 0) { & $git commit -m "RecopilaVideos $version" }
 & $git tag -a $tag -m "RecopilaVideos $version"
+if ($LASTEXITCODE -ne 0) { throw "No se pudo crear la etiqueta $tag." }
 & $git push origin HEAD
+if ($LASTEXITCODE -ne 0) { throw "No se pudo subir el código a GitHub." }
 & $git push origin $tag
+if ($LASTEXITCODE -ne 0) { throw "No se pudo subir la etiqueta $tag." }
 
 Write-Host "-> Creando Release en GitHub"
 & $gh release create $tag "release\RecopilaVideos.apk#RecopilaVideos.apk" --title "RecopilaVideos $version" --notes $Notas

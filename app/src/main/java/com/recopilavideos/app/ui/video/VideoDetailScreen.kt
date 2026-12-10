@@ -78,6 +78,7 @@ import com.recopilavideos.app.ui.common.HashtagChips
 import com.recopilavideos.app.ui.common.PlatformBadge
 import com.recopilavideos.app.ui.common.SectionTitle
 import com.recopilavideos.app.ui.common.StatusChip
+import com.recopilavideos.app.ui.common.ThumbnailPickerFlow
 import com.recopilavideos.app.ui.common.UploadProgress
 import com.recopilavideos.app.ui.common.VideoThumbnail
 import com.recopilavideos.app.ui.common.formatBytes
@@ -105,7 +106,13 @@ fun VideoDetailScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmTemp by remember { mutableStateOf(false) }
 
-    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::setThumbnail) }
+    var pendingThumbnail by remember { mutableStateOf<Uri?>(null) }
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { pendingThumbnail = it }
+    ThumbnailPickerFlow(
+        uri = pendingThumbnail, importer = vm.importer,
+        onSaved = vm::setThumbnailPath, onError = vm::message,
+        onFinished = { pendingThumbnail = null }
+    )
     val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(vm::importFile) }
     val openDoc = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(vm::importFile) }
 

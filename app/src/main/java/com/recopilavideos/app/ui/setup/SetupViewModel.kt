@@ -35,6 +35,8 @@ data class SetupUiState(
     val pendingIntent: PendingIntent? = null,
     val finished: Boolean = false,
     val sha1: String? = null,
+    /** Mostrar la lista de comprobación de Google Cloud junto al error. */
+    val showChecklist: Boolean = false,
 ) {
     val selectedChannel: ChannelInfo? get() = channels.firstOrNull { it.id == selectedChannelId }
 }
@@ -60,7 +62,7 @@ class SetupViewModel(
     /** Paso 1: solicitar autorización OAuth 2.0 (youtube.upload + youtube.readonly + email). */
     fun connect(accountEmail: String? = requestedAccount) {
         requestedAccount = accountEmail
-        _state.update { it.copy(loading = true, error = null) }
+        _state.update { it.copy(loading = true, error = null, showChecklist = false) }
         viewModelScope.launch {
             try {
                 val result = auth.authorize(accountEmail)
@@ -70,7 +72,7 @@ class SetupViewModel(
                     onAuthorized(result)
                 }
             } catch (e: ApiException) {
-                _state.update { it.copy(loading = false, error = auth.explain(e)) }
+                _state.update { it.copy(loading = false, error = auth.explain(e), showChecklist = true) }
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, error = "No se pudo iniciar la autorización: ${e.message}") }
             }
@@ -80,15 +82,25 @@ class SetupViewModel(
     fun onPendingIntentLaunched() = _state.update { it.copy(pendingIntent = null) }
 
     fun onResolutionResult(resultCode: Int, data: Intent?) {
-        if (resultCode != Activity.RESULT_OK) {
-            _state.update { it.copy(loading = false, error = "Autorización cancelada. Debes conceder los permisos para subir vídeos a YouTube.") }
-            return
-        }
         viewModelScope.launch {
-            try {
-                onAuthorized(auth.resultFromIntent(data))
-            } catch (e: ApiException) {
-                _state.update { it.copy(loading = false, error = auth.explain(e)) }
+            // Aunque Google devuelva RESULT_CANCELED, el Intent suele traer el motivo real
+            // (cliente OAuth mal configurado, cuenta no autorizada como usuario de prueba…).
+            val parsed = runCatching { if (data != null) auth.resultFromIntent(data) else null }
+            val apiError = parsed.exceptionOrNull() as? ApiException
+            val result = parsed.getOrNull()
+            when {
+                apiError != null -> _state.update {
+                    it.copy(loading = false, error = auth.explain(apiError), showChecklist = true)
+                }
+                resultCode == Activity.RESULT_OK && result != null -> onAuthorized(result)
+                result?.accessToken != null -> onAuthorized(result)
+                else -> _state.update {
+                    it.copy(
+                        loading = false, showChecklist = true,
+                        error = "Google ha cerrado la autorización sin conceder el acceso. Si no la has cancelado tú, " +
+                            "casi siempre se debe a la configuración del proyecto de Google Cloud (revisa la lista de abajo)."
+                    )
+                }
             }
         }
     }

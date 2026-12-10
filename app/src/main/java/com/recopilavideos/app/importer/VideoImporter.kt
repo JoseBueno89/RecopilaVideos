@@ -3,6 +3,8 @@ package com.recopilavideos.app.importer
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.os.Build
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -21,6 +23,9 @@ import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.UUID
 import kotlin.coroutines.coroutineContext
+
+/** Recorte rectangular dentro de una imagen (en píxeles de la imagen). */
+data class CropRect(val left: Int, val top: Int, val width: Int, val height: Int)
 
 data class ImportedFile(
     val path: String,
@@ -174,6 +179,48 @@ class VideoImporter(
         saveJpeg(bmp)
     }
 
+    /**
+     * Carga una imagen de la galería para recortarla (orientación EXIF aplicada y reducida a un
+     * máximo de 3000 px de lado para no agotar la memoria).
+     */
+    suspend fun loadImageForCrop(uri: Uri): Bitmap = withContext(Dispatchers.IO) {
+        val maxSide = 3000
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val source = ImageDecoder.createSource(context.contentResolver, uri)
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val w = info.size.width
+                val h = info.size.height
+                val ratio = maxOf(w, h).toFloat() / maxSide
+                if (ratio > 1f) decoder.setTargetSize((w / ratio).toInt(), (h / ratio).toInt())
+            }
+        } else {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+            } ?: throw IOException("No se pudo abrir la imagen.")
+        } ?: throw IOException("El archivo seleccionado no es una imagen válida.")
+    }
+
+    /**
+     * Guarda la miniatura (opcionalmente recortada). Si el resultado es 16:9 se ajusta a
+     * 1280×720, el tamaño recomendado por YouTube.
+     */
+    suspend fun saveThumbnail(source: Bitmap, crop: CropRect?): String =
+        withContext(Dispatchers.Default) {
+            val cropped = if (crop != null) {
+                Bitmap.createBitmap(source, crop.left, crop.top, crop.width, crop.height)
+            } else source
+            val ratio = cropped.width.toFloat() / cropped.height
+            val out = if (kotlin.math.abs(ratio - 16f / 9f) < 0.02f && cropped.width != RECOMMENDED_W) {
+                Bitmap.createScaledBitmap(cropped, RECOMMENDED_W, RECOMMENDED_H, true)
+            } else cropped
+            withContext(Dispatchers.IO) { saveJpeg(out) }
+        }
+
     /** Guarda una copia local de una miniatura remota. */
     suspend fun cacheRemoteThumbnail(url: String): String? = withContext(Dispatchers.IO) {
         try {
@@ -216,6 +263,19 @@ class VideoImporter(
     }
 
     companion object {
+        const val RECOMMENDED_W = 1280
+        const val RECOMMENDED_H = 720
+
+        /**
+         * true si la imagen debe encuadrarse: no tiene proporción 16:9 o supera el tamaño
+         * recomendado por YouTube (1280×720).
+         */
+        fun needsCrop(width: Int, height: Int): Boolean {
+            if (width <= 0 || height <= 0) return false
+            val is169 = kotlin.math.abs(width.toFloat() / height - 16f / 9f) < 0.02f
+            return !is169 || width > RECOMMENDED_W || height > RECOMMENDED_H
+        }
+
         /**
          * Nombre de archivo apto como título. El Photo Picker y algunos proveedores devuelven
          * identificadores numéricos o UUID en lugar del nombre real: en ese caso devuelve null.

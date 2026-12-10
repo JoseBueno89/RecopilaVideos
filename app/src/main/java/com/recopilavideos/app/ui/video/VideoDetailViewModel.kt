@@ -87,8 +87,11 @@ class VideoDetailViewModel(private val container: AppContainer, val videoId: Lon
         _messages.emit("Importando el archivo…")
     }
 
-    fun setThumbnail(uri: Uri) = run {
-        repo.setCustomThumbnail(videoId, uri)
+    val importer get() = container.importer
+
+    /** Miniatura ya guardada (y recortada si hacía falta) por el editor de miniaturas. */
+    fun setThumbnailPath(path: String) = run {
+        repo.setCustomThumbnailPath(videoId, path)
         val v = repo.getVideo(videoId)?.video
         if (v?.youtubeVideoId != null) {
             _messages.emit(container.youTubeSync.pushThumbnail(videoId))
