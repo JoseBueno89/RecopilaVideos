@@ -1,0 +1,27 @@
+# Gradle / Android Studio
+.gradle/
+build/
+/app/build/
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+*.iml
+.idea/
+.DS_Store
+.kotlin/
+
+# Firma y secretos: NUNCA al repositorio
+signing/
+*.jks
+*.keystore
+keystore.properties
+client_secret*.json
+google-services.json
+*.p12
+*.pem
+.env
+
+# Artefactos (la APK se publica en GitHub Releases)
+release/*.apk
+release/*.idsig
