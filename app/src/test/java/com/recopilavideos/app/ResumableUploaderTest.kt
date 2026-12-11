@@ -202,6 +202,28 @@ class ResumableUploaderTest {
         assertTrue(server.takeRequest().path!!.contains("mine=true"))
     }
 
+    @Test fun channelUploadsListing() = runTest {
+        server.enqueue(MockResponse().setBody(
+            """{"items":[{"id":"UC123","contentDetails":{"relatedPlaylists":{"uploads":"UU123"}}}]}"""))
+        server.enqueue(MockResponse().setBody(
+            """{"nextPageToken":"P2","items":[
+              {"snippet":{"title":"Mesa de roble","videoOwnerChannelId":"UC123",
+                 "thumbnails":{"default":{"url":"d.jpg"},"high":{"url":"h.jpg"}},"publishedAt":"2026-01-02T10:00:00Z"},
+               "contentDetails":{"videoId":"abc123XYZ00","videoPublishedAt":"2026-01-01T09:00:00Z"},
+               "status":{"privacyStatus":"public"}}]}"""))
+        assertEquals("UC123" to "UU123", api.uploadsPlaylist("t"))
+        val page = api.channelVideos("t", "UU123", null)
+        assertEquals("P2", page.nextPageToken)
+        val v = page.items.single()
+        assertEquals("abc123XYZ00", v.id)
+        assertEquals("Mesa de roble", v.title)
+        assertEquals("h.jpg", v.thumbnailUrl)
+        assertEquals("public", v.privacyStatus)
+        assertEquals("2026-01-01T09:00:00Z", v.publishedAt)
+        assertTrue(server.takeRequest().path!!.contains("part=contentDetails&mine=true"))
+        assertTrue(server.takeRequest().path!!.contains("playlistId=UU123"))
+    }
+
     @Test fun errorClassification() {
         assertEquals(YouTubeApiException.Kind.AUTH, YouTubeApiException(401, null, null).kind)
         assertEquals(YouTubeApiException.Kind.CONFIG, YouTubeApiException(403, "accessNotConfigured", null).kind)

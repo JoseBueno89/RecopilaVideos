@@ -207,6 +207,31 @@ class LibraryRepository(
         }
     }
 
+    suspend fun findByYoutubeId(youtubeId: String): VideoEntity? = videoDao.findByYoutubeId(youtubeId)
+
+    /**
+     * Vincula una ficha con un vídeo que YA está en el canal de YouTube: no se sube nada.
+     * Se programa una verificación para obtener el estado de procesamiento real.
+     */
+    suspend fun linkChannelVideo(videoId: Long, cv: com.recopilavideos.app.youtube.ChannelVideo) {
+        val published = cv.publishedAt?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
+        updateVideo(videoId) {
+            it.copy(
+                youtubeVideoId = cv.id,
+                youtubeUrl = "https://www.youtube.com/watch?v=${cv.id}",
+                channelId = cv.channelId ?: connection.current.channelId,
+                privacyStatus = cv.privacyStatus,
+                uploadedAt = published ?: System.currentTimeMillis(),
+                uploadStatus = UploadStatus.UPLOADED,
+                linkedFromChannel = true,
+                uploadSessionUri = null,
+                lastError = null,
+                thumbnailUrl = it.thumbnailUrl ?: cv.thumbnailUrl,
+            )
+        }
+        scheduler.enqueueVerify(videoId, attempt = 0, delayMinutes = 0)
+    }
+
     /** Solicita (o reintenta) la subida a YouTube de un vídeo con archivo. */
     suspend fun requestUpload(videoId: Long) {
         val v = videoDao.getById(videoId) ?: return

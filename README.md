@@ -33,6 +33,7 @@ Comparte un vídeo desde YouTube, Instagram, TikTok o X, clasifícalo con catego
 - **Asistente de configuración inicial**: conexión con Google (OAuth 2.0), selección del canal de YouTube obtenido mediante la API (con su identificador real), pantalla de confirmación y guardado cifrado.
 - **Recepción desde el menú Compartir de Android**: enlaces de YouTube, Instagram, TikTok y X, y archivos de vídeo compartidos desde otras apps (uno o varios).
 - **Análisis de enlaces**: detección de plataforma, validación, normalización (para evitar duplicados), título y miniatura automáticos cuando la plataforma los ofrece públicamente.
+- **Vincular vídeos que ya están en tu canal**: al añadir un vídeo puedes elegirlo de la lista de vídeos subidos a tu canal de YouTube (con buscador), sin volver a subirlo. Su visibilidad no se modifica.
 - **Importación de archivos** con Android Photo Picker o con el selector de archivos (Storage Access Framework). Se trabaja siempre sobre una copia: el original nunca se modifica ni se elimina.
 - **Subida automática a YouTube** con `videos.insert`, **subida reanudable**, `privacyStatus = private` obligatorio y comprobación posterior de privacidad, canal y procesamiento.
 - **Cola de subidas** con miniatura, porcentaje, velocidad, estado y errores; pausar, reanudar y reintentar.

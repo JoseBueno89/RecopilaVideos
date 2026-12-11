@@ -28,7 +28,7 @@ class Converters {
         HashtagEntity::class,
         VideoHashtagCrossRef::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -45,7 +45,7 @@ abstract class AppDatabase : RoomDatabase() {
                         seedCategories(db)
                     }
                 })
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
 
         /**
@@ -58,6 +58,13 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("DELETE FROM subcategories")
                 db.execSQL("DELETE FROM categories")
                 seedCategories(db)
+            }
+        }
+
+        /** v2 -> v3: marca de vídeos vinculados a uno ya existente en el canal de YouTube. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE videos ADD COLUMN linkedFromChannel INTEGER NOT NULL DEFAULT 0")
             }
         }
 

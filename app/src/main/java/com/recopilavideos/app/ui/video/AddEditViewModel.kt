@@ -15,6 +15,7 @@ import com.recopilavideos.app.domain.LinkParser
 import com.recopilavideos.app.domain.LinkValidation
 import com.recopilavideos.app.domain.ParsedLink
 import com.recopilavideos.app.importer.VideoImporter
+import com.recopilavideos.app.youtube.ChannelVideo
 import com.recopilavideos.app.net.AcquisitionInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,6 +29,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class PickedFile(val uri: Uri, val name: String, val size: Long?)
+
+/** Estado del selector de vídeos ya subidos al canal. */
+data class ChannelPickerState(
+    val open: Boolean = false,
+    val loading: Boolean = false,
+    val items: List<ChannelVideo> = emptyList(),
+    val nextPageToken: String? = null,
+    val query: String = "",
+    val error: String? = null,
+    /** IDs de YouTube que ya están en la biblioteca (para marcarlos). */
+    val inLibrary: Set<String> = emptySet(),
+)
 
 data class AddEditUiState(
     val editingId: Long? = null,
@@ -56,10 +69,14 @@ data class AddEditUiState(
     val saving: Boolean = false,
     val savedId: Long? = null,
     val error: String? = null,
+    /** Vídeo del canal elegido para vincular (en lugar de subir un archivo). */
+    val channelVideo: ChannelVideo? = null,
+    val picker: ChannelPickerState = ChannelPickerState(),
+    val youtubeConnected: Boolean = false,
 ) {
     val canAttachFile: Boolean get() = existing?.youtubeVideoId == null
     val canSave: Boolean
-        get() = !saving && !analyzing && (link != null || pickedFile != null || existing != null) &&
+        get() = !saving && !analyzing && (link != null || pickedFile != null || existing != null || channelVideo != null) &&
             (title.isNotBlank() || pickedFile != null)
 }
 
@@ -70,7 +87,9 @@ class AddEditViewModel(
     initialFileUri: Uri?,
 ) : ViewModel() {
     private val repo = container.repository
-    private val _state = MutableStateFlow(AddEditUiState(editingId = editId))
+    private val _state = MutableStateFlow(
+        AddEditUiState(editingId = editId, youtubeConnected = container.connection.current.isConfigured)
+    )
     val state: StateFlow<AddEditUiState> = _state.asStateFlow()
     private var analyzeJob: Job? = null
 
@@ -178,6 +197,7 @@ class AddEditViewModel(
             _state.update {
                 it.copy(
                     pickedFile = PickedFile(uri, name ?: "Vídeo seleccionado", size),
+                    channelVideo = null,
                     platform = it.platform ?: Platform.LOCAL,
                     // Si no se conoce el nombre, el título se tomará del archivo al importarlo.
                     title = if (it.title.isBlank()) VideoImporter.readableName(name) ?: it.title else it.title,
@@ -188,6 +208,68 @@ class AddEditViewModel(
     }
 
     fun clearPickedFile() = _state.update { it.copy(pickedFile = null) }
+
+    // ------------------------------------------------ vídeos ya subidos al canal
+
+    fun openChannelPicker() {
+        _state.update { it.copy(picker = it.picker.copy(open = true, error = null)) }
+        if (_state.value.picker.items.isEmpty()) loadChannelPage(reset = true)
+    }
+
+    fun closeChannelPicker() = _state.update { it.copy(picker = it.picker.copy(open = false)) }
+
+    fun setPickerQuery(q: String) = _state.update { it.copy(picker = it.picker.copy(query = q)) }
+
+    fun loadMoreChannelVideos() {
+        if (_state.value.picker.nextPageToken != null && !_state.value.picker.loading) loadChannelPage(reset = false)
+    }
+
+    private fun loadChannelPage(reset: Boolean) {
+        val token = if (reset) null else _state.value.picker.nextPageToken
+        _state.update { it.copy(picker = it.picker.copy(loading = true, error = null)) }
+        viewModelScope.launch {
+            try {
+                val page = container.youTubeSync.loadChannelVideos(token)
+                val known = page.items.mapNotNull { cv -> cv.id.takeIf { repo.findByYoutubeId(it) != null } }.toSet()
+                _state.update {
+                    val items = if (reset) page.items else it.picker.items + page.items
+                    it.copy(picker = it.picker.copy(
+                        loading = false, items = items, nextPageToken = page.nextPageToken,
+                        inLibrary = (if (reset) emptySet() else it.picker.inLibrary) + known,
+                    ))
+                }
+            } catch (e: com.recopilavideos.app.youtube.AuthRequiredException) {
+                _state.update { it.copy(picker = it.picker.copy(loading = false, error = e.message)) }
+            } catch (e: com.recopilavideos.app.youtube.YouTubeApiException) {
+                _state.update { it.copy(picker = it.picker.copy(loading = false, error = e.userMessage)) }
+            } catch (e: Exception) {
+                _state.update { it.copy(picker = it.picker.copy(loading = false, error = "No se pudieron cargar los vídeos del canal: ${e.message}")) }
+            }
+        }
+    }
+
+    /** El usuario elige un vídeo de su canal: se vinculará al guardar (no se sube nada). */
+    fun selectChannelVideo(cv: ChannelVideo) {
+        _state.update { s ->
+            val isNew = s.existing == null && s.link == null
+            val ytLink = (LinkParser.parse("https://www.youtube.com/watch?v=${cv.id}") as? LinkValidation.Valid)?.link
+            s.copy(
+                channelVideo = cv,
+                pickedFile = null,
+                downloadDirect = false,
+                // Si no había enlace original, el vídeo del canal pasa a serlo.
+                link = if (isNew) ytLink else s.link,
+                urlInput = if (isNew) ytLink?.canonicalUrl.orEmpty() else s.urlInput,
+                platform = if (isNew) Platform.YOUTUBE else s.platform,
+                title = if (s.title.isBlank() || !s.titleEdited) cv.title else s.title,
+                thumbnailUrl = s.thumbnailUrl ?: cv.thumbnailUrl,
+                acquisition = null,
+                picker = s.picker.copy(open = false),
+            )
+        }
+    }
+
+    fun clearChannelVideo() = _state.update { it.copy(channelVideo = null) }
 
     val importer get() = container.importer
 
@@ -226,11 +308,21 @@ class AddEditViewModel(
                     subcategoryId = s.subcategoryId,
                     hashtags = (s.hashtags + pending).distinct(),
                     favorite = s.favorite,
-                    acquisitionNote = if (s.pickedFile == null && !(s.downloadDirect && s.acquisition?.downloadable == true))
+                    acquisitionNote = if (s.channelVideo == null && s.pickedFile == null &&
+                        !(s.downloadDirect && s.acquisition?.downloadable == true))
                         s.acquisition?.message else null,
                 )
+                // Evitar duplicados: ese vídeo del canal ya está en otra ficha.
+                s.channelVideo?.let { cv ->
+                    val other = repo.findByYoutubeId(cv.id)
+                    if (other != null && other.id != s.editingId) {
+                        _state.update { it.copy(saving = false, duplicate = other) }
+                        return@launch
+                    }
+                }
                 val id = repo.saveVideo(draft)
                 when {
+                    s.channelVideo != null && s.canAttachFile -> repo.linkChannelVideo(id, s.channelVideo)
                     s.pickedFile != null && s.canAttachFile -> repo.startImportFromUri(id, s.pickedFile.uri)
                     s.downloadDirect && s.acquisition?.downloadable == true && s.link != null && s.canAttachFile ->
                         repo.startDirectDownload(id, s.link.canonicalUrl)

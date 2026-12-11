@@ -238,7 +238,7 @@ fun VideoDetailScreen(
                     } ?: "—")
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp))
-                        Text("  Privacidad: ${privacyLabel(v.privacyStatus)}", style = MaterialTheme.typography.bodyMedium)
+                        Text("  Privacidad: ${privacyLabel(v.privacyStatus, v.linkedFromChannel)}", style = MaterialTheme.typography.bodyMedium)
                     }
                     Detail("Procesamiento", processingLabel(v.processingStatus))
                     v.uploadedAt?.let { Detail("Fecha de subida", formatDateTime(it)) }
@@ -346,10 +346,10 @@ private fun Detail(label: String, value: String) {
     }
 }
 
-private fun privacyLabel(p: String?) = when (p) {
+private fun privacyLabel(p: String?, linkedFromChannel: Boolean) = when (p) {
     "private" -> "Privado ✓"
-    "unlisted" -> "Oculto (¡revisar!)"
-    "public" -> "Público (¡revisar!)"
+    "unlisted" -> if (linkedFromChannel) "Oculto (vídeo ya existente en tu canal)" else "Oculto (¡revisar!)"
+    "public" -> if (linkedFromChannel) "Público (vídeo ya existente en tu canal)" else "Público (¡revisar!)"
     null -> "Pendiente de comprobar"
     else -> p
 }

@@ -16,6 +16,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import com.recopilavideos.app.youtube.ChannelVideoPage
 import java.io.IOException
 
 enum class WorkOutcome { SUCCESS, RETRY, FAILURE }
@@ -263,7 +264,9 @@ class YouTubeSyncService(
                 return VerifyResult.Done
             }
             val wrongChannel = conn.channelId != null && info.channelId != null && info.channelId != conn.channelId
-            val notPrivate = info.privacyStatus != null && info.privacyStatus != YouTubeMetadataBuilder.PRIVACY_PRIVATE
+            // Solo es un error si lo subió la app; un vídeo vinculado del canal mantiene la visibilidad que eligió el usuario.
+            val notPrivate = !v.linkedFromChannel &&
+                info.privacyStatus != null && info.privacyStatus != YouTubeMetadataBuilder.PRIVACY_PRIVATE
             val processing = info.processingStatus ?: info.uploadStatus
             val newStatus = when {
                 notPrivate -> UploadStatus.ERROR
@@ -346,6 +349,33 @@ class YouTubeSyncService(
         }
         repo.updateVideo(videoId) { it.copy(youtubeThumbnailStatus = message) }
         return message
+    }
+
+    // ------------------------------------------------------- vídeos del canal
+
+    @Volatile private var uploadsPlaylistCache: Pair<String, String>? = null
+
+    /**
+     * Carga una página de los vídeos ya subidos al canal configurado.
+     * @throws AuthRequiredException si hay que volver a autorizar.
+     * @throws YouTubeApiException / IOException ante errores de YouTube o de red.
+     */
+    suspend fun loadChannelVideos(pageToken: String?): ChannelVideoPage {
+        val conn = connection.current
+        if (!conn.isConfigured) throw AuthRequiredException(null, "Conecta tu cuenta de Google en Ajustes para ver los vídeos de tu canal.")
+        val cached = uploadsPlaylistCache?.takeIf { it.first == conn.channelId }
+        val (channelId, playlist) = cached ?: withRefresh { api.uploadsPlaylist(it) }
+            ?: throw IOException("No se encontró la lista de vídeos subidos del canal.")
+        if (channelId != conn.channelId) {
+            throw AuthRequiredException(null, "La cuenta autorizada no corresponde al canal seleccionado. Vuelve a autorizar en Ajustes.")
+        }
+        uploadsPlaylistCache = channelId to playlist
+        return try {
+            withRefresh { api.channelVideos(it, playlist, pageToken) }
+        } catch (e: YouTubeApiException) {
+            // Un canal sin vídeos puede no tener todavía la lista de subidas.
+            if (e.kind == YouTubeApiException.Kind.NOT_FOUND) ChannelVideoPage(emptyList(), null) else throw e
+        }
     }
 
     // ---------------------------------------------------------------- conexión

@@ -52,6 +52,7 @@ data class BackupVideo(
     val uploadedAt: Long? = null,
     val fileFingerprint: String? = null,
     val acquisitionNote: String? = null,
+    val linkedFromChannel: Boolean = false,
 )
 
 data class ImportReport(val added: Int, val merged: Int, val skipped: Int, val categoriesAdded: Int) {

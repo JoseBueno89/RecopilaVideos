@@ -16,7 +16,7 @@ val keystoreProps = Properties().apply {
 }
 
 /** Versión de la app (formato x.y.z). Cámbiala aquí para cada nueva publicación. */
-val appVersion = "1.1.0"
+val appVersion = "1.2.0"
 
 fun signingValue(key: String, env: String): String? =
     keystoreProps.getProperty(key) ?: System.getenv(env)

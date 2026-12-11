@@ -47,6 +47,20 @@ data class RemoteVideoInfo(
     val processingStatus: String?,
 )
 
+/** Vídeo ya publicado en el canal del usuario. */
+data class ChannelVideo(
+    val id: String,
+    val title: String,
+    val thumbnailUrl: String?,
+    /** Fecha ISO-8601 de publicación. */
+    val publishedAt: String?,
+    /** private | unlisted | public */
+    val privacyStatus: String?,
+    val channelId: String?,
+)
+
+data class ChannelVideoPage(val items: List<ChannelVideo>, val nextPageToken: String?)
+
 sealed interface UploadState {
     data class Complete(val resource: JsonObject) : UploadState
     data class Incomplete(val nextOffset: Long) : UploadState
@@ -134,6 +148,49 @@ class YouTubeApi(
                 customUrl = snippet?.get("customUrl")?.jsonPrimitive?.contentOrNull,
             )
         }
+    }
+
+    /** ID de la lista «Subidas» del canal autorizado (channels.list, coste: 1 unidad). */
+    suspend fun uploadsPlaylist(token: String): Pair<String, String>? {
+        val req = Request.Builder()
+            .url("$apiBase/youtube/v3/channels?part=contentDetails&mine=true")
+            .header("Authorization", "Bearer $token")
+            .get().build()
+        val item = (executeJson(req)["items"] as? JsonArray)?.firstOrNull()?.jsonObject ?: return null
+        val playlist = item["contentDetails"]?.jsonObject?.get("relatedPlaylists")?.jsonObject
+            ?.get("uploads")?.jsonPrimitive?.contentOrNull ?: return null
+        return item["id"]!!.jsonPrimitive.content to playlist
+    }
+
+    /** Una página (hasta 50) de los vídeos subidos al canal (playlistItems.list, coste: 1 unidad). */
+    suspend fun channelVideos(token: String, playlistId: String, pageToken: String?): ChannelVideoPage {
+        val url = buildString {
+            append("$apiBase/youtube/v3/playlistItems?part=snippet,contentDetails,status&maxResults=50&playlistId=$playlistId")
+            if (pageToken != null) append("&pageToken=$pageToken")
+        }
+        val req = Request.Builder().url(url).header("Authorization", "Bearer $token").get().build()
+        val body = executeJson(req)
+        val items = (body["items"] as? JsonArray).orEmpty().mapNotNull { el ->
+            val o = el.jsonObject
+            val snippet = o["snippet"]?.jsonObject
+            val id = o["contentDetails"]?.jsonObject?.get("videoId")?.jsonPrimitive?.contentOrNull
+                ?: snippet?.get("resourceId")?.jsonObject?.get("videoId")?.jsonPrimitive?.contentOrNull
+                ?: return@mapNotNull null
+            val thumbs = snippet?.get("thumbnails")?.jsonObject
+            ChannelVideo(
+                id = id,
+                title = snippet?.get("title")?.jsonPrimitive?.contentOrNull ?: "(sin título)",
+                thumbnailUrl = listOf("high", "medium", "default").firstNotNullOfOrNull { k ->
+                    thumbs?.get(k)?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
+                },
+                publishedAt = o["contentDetails"]?.jsonObject?.get("videoPublishedAt")?.jsonPrimitive?.contentOrNull
+                    ?: snippet?.get("publishedAt")?.jsonPrimitive?.contentOrNull,
+                privacyStatus = o["status"]?.jsonObject?.get("privacyStatus")?.jsonPrimitive?.contentOrNull,
+                channelId = snippet?.get("videoOwnerChannelId")?.jsonPrimitive?.contentOrNull
+                    ?: snippet?.get("channelId")?.jsonPrimitive?.contentOrNull,
+            )
+        }
+        return ChannelVideoPage(items, body["nextPageToken"]?.jsonPrimitive?.contentOrNull)
     }
 
     /** videos.list: estado, privacidad, canal y procesamiento (coste: 1 unidad). */

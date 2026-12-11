@@ -58,6 +58,7 @@ class BackupManager(
                     uploadedAt = v.uploadedAt,
                     fileFingerprint = v.fileFingerprint,
                     acquisitionNote = v.acquisitionNote,
+                    linkedFromChannel = v.linkedFromChannel,
                 )
             }
         )
@@ -150,6 +151,7 @@ class BackupManager(
                             channelId = bv.channelId, privacyStatus = bv.privacyStatus,
                             processingStatus = bv.processingStatus, uploadedAt = bv.uploadedAt,
                             uploadStatus = BackupCodec.statusForImported(bv),
+                            linkedFromChannel = bv.linkedFromChannel,
                         )
                         changed = true
                     }
@@ -184,6 +186,7 @@ class BackupManager(
                             uploadedAt = bv.uploadedAt,
                             fileFingerprint = bv.fileFingerprint,
                             acquisitionNote = bv.acquisitionNote,
+                            linkedFromChannel = bv.linkedFromChannel,
                             updatedAt = System.currentTimeMillis(),
                         )
                     )

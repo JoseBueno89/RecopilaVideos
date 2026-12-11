@@ -117,6 +117,11 @@ data class VideoEntity(
     /** Resultado de thumbnails.set (null = no intentado). */
     val youtubeThumbnailStatus: String? = null,
     @ColumnInfo(defaultValue = "0") val updatedAt: Long = 0,
+    /**
+     * true si el vídeo se vinculó a uno que YA existía en el canal (no lo subió la app).
+     * Su visibilidad la decide el usuario en YouTube: no se trata como error de privacidad.
+     */
+    @ColumnInfo(defaultValue = "0") val linkedFromChannel: Boolean = false,
 )
 
 @Entity(

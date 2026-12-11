@@ -74,6 +74,22 @@ import com.recopilavideos.app.data.model.UploadStatus
 import com.recopilavideos.app.ui.common.PlatformBadge
 import com.recopilavideos.app.ui.common.SectionTitle
 import com.recopilavideos.app.ui.common.ThumbnailPickerFlow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SmartDisplay
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import coil.compose.AsyncImage
+import com.recopilavideos.app.domain.VideoSearch
 import com.recopilavideos.app.ui.common.VideoThumbnail
 import com.recopilavideos.app.ui.common.formatBytes
 
@@ -189,7 +205,7 @@ fun AddEditVideoScreen(
                 )
 
                 // ---------- Archivo
-                SectionTitle("Archivo de vídeo")
+                SectionTitle("Vídeo")
                 FileSection(state, vm,
                     onGallery = { pickVideo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
                     onFiles = { openDocument.launch(arrayOf("video/*")) })
@@ -248,6 +264,8 @@ fun AddEditVideoScreen(
         }
     }
 
+    if (state.picker.open) ChannelPickerSheet(state.picker, vm)
+
     state.duplicate?.let { dup ->
         AlertDialog(
             onDismissRequest = vm::dismissDuplicate,
@@ -292,14 +310,127 @@ private fun FileSection(state: AddEditUiState, vm: AddEditViewModel, onGallery: 
                     }
                     InfoText("Se guardará una copia en la app para subirla. El archivo original no se modifica ni se elimina.")
                 }
+                state.channelVideo?.let { cv ->
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ) {
+                        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            AsyncImage(
+                                cv.thumbnailUrl, null, contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(72.dp, 44.dp).clip(RoundedCornerShape(8.dp))
+                            )
+                            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                Text("Vídeo de tu canal", style = MaterialTheme.typography.labelSmall)
+                                Text(cv.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis)
+                            }
+                            IconButton(onClick = vm::clearChannelVideo) { Icon(Icons.Outlined.Clear, "Quitar vídeo del canal") }
+                        }
+                    }
+                    InfoText("Se vinculará con este vídeo que ya está en YouTube: no se sube nada nuevo y su visibilidad no se modifica.")
+                }
                 Text("Importar un vídeo propio o autorizado:", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onGallery) { Icon(Icons.Outlined.PhotoLibrary, null, Modifier.size(18.dp)); Text("  Galería") }
                     OutlinedButton(onClick = onFiles) { Icon(Icons.Outlined.FolderOpen, null, Modifier.size(18.dp)); Text("  Archivos") }
                 }
+                Text("O elegir uno que ya está en YouTube:", style = MaterialTheme.typography.labelLarge)
+                FilledTonalButton(onClick = vm::openChannelPicker, enabled = state.youtubeConnected, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.SmartDisplay, null, Modifier.size(18.dp)); Text("  Elegir de mi canal de YouTube")
+                }
+                if (!state.youtubeConnected) {
+                    Text("Conecta tu cuenta de Google en Ajustes para ver los vídeos de tu canal.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
+}
+
+/** Hoja con los vídeos ya subidos al canal de YouTube para vincular uno. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChannelPickerSheet(state: ChannelPickerState, vm: AddEditViewModel) {
+    ModalBottomSheet(
+        onDismissRequest = vm::closeChannelPicker,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+            Text("Vídeos de tu canal", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Elige un vídeo que ya esté en YouTube para guardarlo en tu biblioteca.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = state.query, onValueChange = vm::setPickerQuery,
+                placeholder = { Text("Buscar por título") },
+                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                singleLine = true, shape = MaterialTheme.shapes.extraLarge,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+            )
+        }
+        val q = VideoSearch.fold(state.query.trim())
+        val visible = if (q.isEmpty()) state.items else state.items.filter { VideoSearch.fold(it.title).contains(q) }
+        LazyColumn(
+            Modifier.fillMaxWidth().heightIn(min = 200.dp, max = 560.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            state.error?.let { msg ->
+                item { Text(msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+            }
+            if (!state.loading && state.error == null && state.items.isEmpty()) {
+                item { Text("No hay vídeos en tu canal.", style = MaterialTheme.typography.bodyMedium) }
+            }
+            items(visible, key = { it.id }) { cv ->
+                val already = cv.id in state.inLibrary
+                Surface(
+                    onClick = { vm.selectChannelVideo(cv) },
+                    enabled = !already,
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Row(Modifier.padding(8.dp).alpha(if (already) 0.5f else 1f), verticalAlignment = Alignment.CenterVertically) {
+                        AsyncImage(
+                            cv.thumbnailUrl, null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(112.dp, 63.dp).clip(RoundedCornerShape(12.dp))
+                        )
+                        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(cv.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                listOfNotNull(publishedLabel(cv.publishedAt), privacyLabelShort(cv.privacyStatus)).joinToString(" · "),
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (already) Text("Ya está en tu biblioteca", style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+            if (state.loading) {
+                item { Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
+            } else if (state.nextPageToken != null) {
+                item {
+                    TextButton(onClick = vm::loadMoreChannelVideos, modifier = Modifier.fillMaxWidth()) { Text("Cargar más vídeos") }
+                }
+            }
+        }
+    }
+}
+
+private fun publishedLabel(iso: String?): String? = iso?.let {
+    runCatching { com.recopilavideos.app.ui.common.formatDate(java.time.Instant.parse(it).toEpochMilli()) }.getOrNull()
+}
+
+private fun privacyLabelShort(p: String?): String? = when (p) {
+    "private" -> "Privado"
+    "unlisted" -> "Oculto"
+    "public" -> "Público"
+    else -> null
 }
 
 @Composable
