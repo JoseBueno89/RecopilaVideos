@@ -22,6 +22,9 @@ google-services.json
 *.pem
 .env
 
+# Herramienta personal de copias de vídeos (local, con binarios de yt-dlp/ffmpeg): no se publica
+DescargaVideos/
+
 # Artefactos (la APK se publica en GitHub Releases)
 release/*.apk
 release/*.idsig

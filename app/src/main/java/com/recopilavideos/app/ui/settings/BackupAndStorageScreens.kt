@@ -76,6 +76,10 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit) {
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(vm::import)
     }
+    val pendingCount by vm.pendingLinksCount.collectAsStateWithLifecycle()
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        uri?.let(vm::exportPendingLinks)
+    }
 
     Scaffold(
         topBar = {
@@ -106,6 +110,22 @@ fun BackupScreen(vm: BackupViewModel, onBack: () -> Unit) {
                         Text("Importar biblioteca")
                     }
                 }
+                SectionTitle("Enlaces sin vídeo")
+                Text(
+                    if (pendingCount == 1) "1 vídeo solo tiene el enlace guardado: no tiene archivo ni está en YouTube."
+                    else "$pendingCount vídeos solo tienen el enlace guardado: no tienen archivo ni están en YouTube.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    "Exporta la lista en CSV (se abre con Excel) para descargarlos en el PC, por ejemplo con DescargaVideos, " +
+                        "y después impórtalos en cada ficha.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(onClick = {
+                    val stamp = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+                    csvLauncher.launch("enlaces-sin-video-$stamp.csv")
+                }, enabled = !busy && pendingCount > 0) { Text("Exportar enlaces sin vídeo (CSV)") }
+
                 SectionTitle("Copias guardadas en el teléfono")
                 OutlinedButton(onClick = vm::createBackup, enabled = !busy) { Text("Crear copia de seguridad ahora") }
                 if (backups.isEmpty()) Text("No hay copias guardadas.", style = MaterialTheme.typography.bodyMedium)

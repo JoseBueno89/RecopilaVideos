@@ -15,6 +15,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import com.recopilavideos.app.domain.PendingLinksCsv
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -69,6 +73,16 @@ class BackupViewModel(private val container: AppContainer) : ViewModel() {
         _busy.value = false
         _backups.value = manager.listInternalBackups()
         _messages.emit(msg)
+    }
+
+    /** Vídeos que solo tienen el enlace guardado (sin archivo ni vídeo en YouTube). */
+    val pendingLinksCount: StateFlow<Int> = container.repository.observeVideos()
+        .map { PendingLinksCsv.select(it).size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    fun exportPendingLinks(uri: Uri) = task {
+        val n = manager.exportPendingLinks(uri)
+        if (n == 1) "Exportado 1 enlace sin vídeo." else "Exportados $n enlaces sin vídeo."
     }
 
     fun export(uri: Uri) = task { "Biblioteca exportada (${manager.exportTo(uri)} vídeos)." }

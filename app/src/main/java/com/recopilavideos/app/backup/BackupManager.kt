@@ -12,6 +12,7 @@ import com.recopilavideos.app.data.db.VideoEntity
 import com.recopilavideos.app.data.db.VideoHashtagCrossRef
 import com.recopilavideos.app.data.model.Platform
 import com.recopilavideos.app.domain.Hashtags
+import com.recopilavideos.app.domain.PendingLinksCsv
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -70,6 +71,15 @@ class BackupManager(
             it.write(BackupCodec.encode(backup).toByteArray(Charsets.UTF_8))
         } ?: throw IOException("No se pudo escribir el archivo.")
         backup.videos.size
+    }
+
+    /** Exporta en CSV los vídeos que solo tienen el enlace (sin archivo ni vídeo en YouTube). */
+    suspend fun exportPendingLinks(uri: Uri): Int = withContext(Dispatchers.IO) {
+        val rows = PendingLinksCsv.select(db.videoDao().getAllDetails())
+        context.contentResolver.openOutputStream(uri, "wt")?.use {
+            it.write(PendingLinksCsv.build(rows).toByteArray(Charsets.UTF_8))
+        } ?: throw IOException("No se pudo escribir el archivo.")
+        rows.size
     }
 
     suspend fun createInternalBackup(): File = withContext(Dispatchers.IO) {

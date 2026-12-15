@@ -45,6 +45,7 @@ Comparte un vídeo desde YouTube, Instagram, TikTok o X, clasifícalo con catego
 - **Favoritos** con sección propia, modificables desde cualquier pantalla.
 - **Reproducción** del vídeo privado en la app oficial de YouTube con tu cuenta.
 - **Copias de seguridad JSON**: exportar, importar, copias internas y recuperación, sin duplicados y sin credenciales.
+- **Exportar enlaces sin vídeo (CSV)**: lista en CSV (compatible con Excel) de los vídeos que solo tienen el enlace guardado, para descargarlos en el PC y después importarlos.
 - **Gestión del almacenamiento**: espacio ocupado y limpieza de copias temporales ya confirmadas en YouTube.
 - **Material Design 3** con colores de marca (carmesí y azul marino sobre fondos cálidos), modo claro/oscuro, interfaz completamente en español y navegación adaptativa (barra inferior en móvil, rail lateral en tabletas).
 - **Funciona sin conexión** para consultar y organizar la biblioteca.
